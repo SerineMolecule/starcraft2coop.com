@@ -83,6 +83,9 @@ $thirdNextWeekStart = $currentWeekStart + (3 * 7 * 24 * 60 * 60);
         #homeMutationTable td:nth-child(4){
             min-width:180px;
         }
+        #mutationServer{
+            font:inherit;
+        }
     </style>
 <?= startContent() ?>
     <h1>Starcraft II Co-op</h1>
@@ -106,7 +109,14 @@ $thirdNextWeekStart = $currentWeekStart + (3 * 7 * 24 * 60 * 60);
             </thead>
             <tbody>
                 <?= homeMutationRow('This week', $cycleList[$currentWeekIndex], $mutators) ?>
-                <tr><td colspan="6"><span id="nextMutationCountdown" data-next-mutation-start="<?= $nextWeekStart * 1000 ?>"></span></td></tr>
+                <tr><td colspan="6">
+                    <span id="nextMutationCountdown" data-next-mutation-start="<?= $nextWeekStart * 1000 ?>"></span> on
+                    <select id="mutationServer" aria-label="Mutation server">
+                        <option value="na">the NA server</option>
+                        <option value="eu">the EU server</option>
+                        <option value="asia">the Asia server</option>
+                    </select>
+                </td></tr>
                 <?= homeMutationRow(date('M j', $nextWeekStart), $cycleList[$nextWeekIndex], $mutators) ?>
                 <?= homeMutationRow(date('M j', $secondNextWeekStart), $cycleList[$secondNextWeekIndex], $mutators) ?>
                 <?= homeMutationRow(date('M j', $thirdNextWeekStart), $cycleList[$thirdNextWeekIndex], $mutators) ?>
@@ -118,6 +128,16 @@ $thirdNextWeekStart = $currentWeekStart + (3 * 7 * 24 * 60 * 60);
         (function() {
             var countdown = document.getElementById("nextMutationCountdown");
             var nextMutationStart = parseInt(countdown.getAttribute("data-next-mutation-start"), 10);
+            var server = document.getElementById("mutationServer");
+            var serverOffsets = { na: 0, eu: 7, asia: 16 };
+            var weekMilliseconds = 7 * 24 * 60 * 60 * 1000;
+
+            try {
+                var savedServer = localStorage.getItem("mutationServer");
+                if (["na", "eu", "asia"].includes(savedServer)) server.value = savedServer;
+            } catch (error) {
+                // Keep the default when browser storage is unavailable.
+            }
 
             function pluralize(value, unit) {
                 if (!value) return "";
@@ -125,11 +145,13 @@ $thirdNextWeekStart = $currentWeekStart + (3 * 7 * 24 * 60 * 60);
             }
 
             function updateNextMutationCountdown() {
-                var remainingSeconds = Math.floor((nextMutationStart - Date.now()) / 1000);
-                if (remainingSeconds <= 0) {
-                    countdown.textContent = "Next mutation has started.";
-                    return;
+                // Regional starts are 7 (EU) and 16 (Asia) hours before the NA start.
+                var regionalStart = nextMutationStart - serverOffsets[server.value] * 60 * 60 * 1000;
+                var now = Date.now();
+                if (regionalStart <= now) {
+                    regionalStart += (Math.floor((now - regionalStart) / weekMilliseconds) + 1) * weekMilliseconds;
                 }
+                var remainingSeconds = Math.ceil((regionalStart - now) / 1000);
                 var days = Math.floor(remainingSeconds / 86400);
                 remainingSeconds %= 86400;
                 var hours = Math.floor(remainingSeconds / 3600);
@@ -143,6 +165,14 @@ $thirdNextWeekStart = $currentWeekStart + (3 * 7 * 24 * 60 * 60);
                     `${seconds}`.padStart(2, "0");
             }
 
+            server.addEventListener("change", function() {
+                try {
+                    localStorage.setItem("mutationServer", server.value);
+                } catch (error) {
+                    // The countdown still works when the preference cannot be saved.
+                }
+                updateNextMutationCountdown();
+            });
             updateNextMutationCountdown();
             setInterval(updateNextMutationCountdown, 1000);
         }());
