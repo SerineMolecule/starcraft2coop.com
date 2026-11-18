@@ -459,7 +459,7 @@ require_once __DIR__ . '/../../includes/wrapper.php';
                     <p><strong class="unbold">Coolup:</strong><br /> 0 seconds</p>
                     <p><strong class="unbold">Cooldown:</strong><br /> 120 seconds</p>
                 </td>
-                <td><p>Generally not as useful as other legions but reasonably effective against Zerg compositions. However, it can be useful on missions like <a href="/missions/deadofnight">Dead of Night</a>.</p></td>
+                <td><p>The best legion for clearing bases or defending against attack waves, with the highest damage against groups of enemies.</p></td>
             </tr>
             <tr>
                 <td>
@@ -477,7 +477,7 @@ require_once __DIR__ . '/../../includes/wrapper.php';
                     <p><strong class="unbold">Coolup:</strong><br /> 0 seconds</p>
                     <p><strong class="unbold">Cooldown:</strong><br /> 120 seconds</p>
                 </td>
-                <td><p>Provides great potential for fast-expanding, even on contested maps. If bases are close to each other, players can even clear their ally's expansions.</p></td>
+                <td><p>Provides great potential for fast-expanding, even on contested maps. If bases are close to each other, players can even clear their ally's expansions. Also good against enemies with no anti-air, or for damaging objectives.</p></td>
             </tr>
 
             <tr>
@@ -709,7 +709,7 @@ require_once __DIR__ . '/../../includes/wrapper.php';
                 <td>
                     <p><strong class="unbold">Cooldown:</strong><br /> 90 seconds</p>
                 </td>
-                <td><p>Can be useful to temporarily take high value targets out of combat while dealing with weaker units first. However, targeting is dependent on the position of the Artifact Holder, making it extremely difficult to land several hits in a straight line.</p></td>
+                <td><p>Used to divide and conquer enemy forces by fighting half now and half later. However, targeting is awkward, and it's usually considered much weaker than Void Suppression Crystal. (Unless your ally is Vorazun P2.)</p></td>
             </tr>
             <tr>
                 <td>
