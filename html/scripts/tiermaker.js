@@ -6399,6 +6399,8 @@
   }
 
   // html/scripts/tiermaker.tsx
+  var PRESTIGE_LEVELS = [0, 1, 2, 3];
+  var DEFAULT_PRESTIGE = { level: 0, complicated: false };
   var PrestigeContext = X({});
   var portrait = (id) => `/images/commanderportraits/${id}portrait.png`;
   var reducedMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -6420,11 +6422,21 @@
     "Void Launch": "voidlaunch.jpg",
     "Void Thrashing": "voidthrashing.jpg"
   };
+  function prestigeLabel({ level, complicated }) {
+    return complicated ? `P${level}, it's complicated` : `P${level}`;
+  }
+  function prestigeBadgeText({ level, complicated }, showPrefix = false) {
+    const asterisk = complicated ? "*" : "";
+    if (!level)
+      return asterisk;
+    return `${asterisk}${showPrefix ? "P" : ""}${level}`;
+  }
   function PrestigeBadge({ value, showPrefix = false }) {
-    return value ? /* @__PURE__ */ u4("span", {
+    const text = prestigeBadgeText(value, showPrefix);
+    return text ? /* @__PURE__ */ u4("span", {
       class: "prestige-badge",
       "aria-hidden": "true",
-      children: showPrefix ? `P${value}` : value
+      children: text
     }, undefined, false, undefined, this) : null;
   }
   function portraitPreview(id, prestige, size) {
@@ -6436,17 +6448,18 @@
     image.src = portrait(id);
     image.alt = "";
     preview.append(image);
-    if (prestige) {
+    const text = prestigeBadgeText(prestige);
+    if (text) {
       const badge = document.createElement("span");
       badge.className = "prestige-badge";
-      badge.textContent = String(prestige);
+      badge.textContent = text;
       preview.append(badge);
     }
     return preview;
   }
   function useCommanderDrag(id, location, canDrag) {
     const manager = x2(DragContext);
-    const prestige = x2(PrestigeContext)[id] ?? 0;
+    const prestige = x2(PrestigeContext)[id] ?? DEFAULT_PRESTIGE;
     const ref = A2(null);
     y2(() => {
       const draggable = new Draggable2({
@@ -6590,7 +6603,7 @@
   }
   function CommanderPortrait({ id, location, selected, placed, arriving, onSelect, onReturn, canDrag }) {
     const ref = useCommanderDrag(id, location, canDrag);
-    const prestige = x2(PrestigeContext)[id] ?? 0;
+    const prestige = x2(PrestigeContext)[id] ?? DEFAULT_PRESTIGE;
     return /* @__PURE__ */ u4("button", {
       type: "button",
       ref,
@@ -6598,7 +6611,7 @@
       class: `commander-portrait ${selected ? "is-current" : ""} ${placed ? "is-placed" : ""} ${arriving ? "is-arriving" : ""}`,
       "data-tier-portrait": location === "tier" ? id : undefined,
       "data-pool-portrait": location === "pool" ? id : undefined,
-      "aria-label": `Select ${commanderName(id)}, P${prestige}${placed ? ", ranked" : ""}`,
+      "aria-label": `Select ${commanderName(id)}, ${prestigeLabel(prestige)}${placed ? ", ranked" : ""}`,
       "aria-pressed": selected ?? false,
       onClick: () => onSelect(id),
       onKeyDown: (event) => {
@@ -6672,7 +6685,7 @@
   }
   function CurrentCommander({ id, canDrag, onReturn }) {
     const ref = useCommanderDrag(id, "current", canDrag);
-    const prestige = x2(PrestigeContext)[id] ?? 0;
+    const prestige = x2(PrestigeContext)[id] ?? DEFAULT_PRESTIGE;
     _2(() => {
       if (!reducedMotion())
         ref.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180 });
@@ -6682,7 +6695,7 @@
       type: "button",
       class: "commander-banner",
       "data-commander": id,
-      "aria-label": `Drag ${commanderName(id)}, P${prestige}, to a tier, or choose a tier letter`,
+      "aria-label": `Drag ${commanderName(id)}, ${prestigeLabel(prestige)}, to a tier, or choose a tier letter`,
       onKeyDown: (event) => {
         if (event.key === "Delete" || event.key === "Backspace") {
           event.preventDefault();
@@ -6845,7 +6858,7 @@
       },
       children: items.map((item) => /* @__PURE__ */ u4("button", {
         type: "button",
-        role: item.checked === undefined ? "menuitem" : "menuitemradio",
+        role: item.role ?? "menuitem",
         "aria-label": item.label,
         "aria-checked": item.checked,
         disabled: item.disabled,
@@ -6910,7 +6923,7 @@
       busy.current = true;
       const from = origin.getBoundingClientRect();
       setRanking({ ...next, current: id });
-      setPending({ id, tier, duration: 320, prestige: prestiges[id] ?? 0, from, nextCurrent: next.current });
+      setPending({ id, tier, duration: 320, prestige: prestiges[id] ?? DEFAULT_PRESTIGE, from, nextCurrent: next.current });
       setAnnouncement(`${commanderName(id)} placed in ${tier} tier.`);
     }, [move, prestiges]);
     _2(() => {
@@ -6959,15 +6972,28 @@
       const rect = trigger.getBoundingClientRect();
       setMenu({ x: x ?? rect.left, y: y ?? rect.top, trigger, commander: isCommander(commander) ? commander : undefined });
     };
-    const menuCommander = menu?.commander;
-    const menuItems = menuCommander ? [0, 1, 2, 3].map((prestige) => ({
-      label: `P${prestige}: ${data.prestigeNames[menuCommander][prestige]}`,
-      checked: (prestiges[menuCommander] ?? 0) === prestige,
-      select: () => {
-        setPrestiges((previous) => ({ ...previous, [menuCommander]: prestige }));
-        setAnnouncement(`${commanderName(menuCommander)} set to P${prestige}.`);
+    function prestigeMenu(id) {
+      const current = prestiges[id] ?? DEFAULT_PRESTIGE;
+      function update(prestige) {
+        setPrestiges((previous) => ({ ...previous, [id]: prestige }));
+        setAnnouncement(`${commanderName(id)} set to ${prestigeLabel(prestige)}.`);
       }
-    })) : ["SS", "SSS"].map((tier) => ({
+      const items = PRESTIGE_LEVELS.map((level) => ({
+        label: `P${level}: ${data.prestigeNames[id][level]}`,
+        role: "menuitemradio",
+        checked: current.level === level,
+        select: () => update({ ...current, level })
+      }));
+      items.push({
+        label: "*: it's complicated",
+        role: "menuitemcheckbox",
+        checked: current.complicated,
+        select: () => update({ ...current, complicated: !current.complicated })
+      });
+      return items;
+    }
+    const menuCommander = menu?.commander;
+    const menuItems = menuCommander ? prestigeMenu(menuCommander) : ["SS", "SSS"].map((tier) => ({
       label: `Add ${tier}`,
       disabled: visibleTiers.includes(tier),
       select: () => {
@@ -7082,5 +7108,5 @@
   }, undefined, false, undefined, this), document.getElementById("tiermaker-root"));
 })();
 
-//# debugId=FAB514BEC52DDE7864756E2164756E21
+//# debugId=D7F294C31D50C48064756E2164756E21
 //# sourceMappingURL=tiermaker.js.map

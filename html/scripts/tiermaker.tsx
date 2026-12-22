@@ -24,7 +24,9 @@ interface PageData {
     prestigeNames: Record<Commander, [string, string, string, string]>;
 }
 declare global { interface Window { tiermakerData: PageData } }
-type Prestige = 0 | 1 | 2 | 3;
+const PRESTIGE_LEVELS = [0, 1, 2, 3] as const;
+interface Prestige { level: typeof PRESTIGE_LEVELS[number]; complicated: boolean }
+const DEFAULT_PRESTIGE: Prestige = { level: 0, complicated: false };
 type Prestiges = Partial<Record<Commander, Prestige>>;
 const PrestigeContext = createContext<Prestiges>({});
 interface DropOrigin { from: DOMRect; prestige: Prestige }
@@ -50,8 +52,19 @@ const missionBackgrounds: Record<string, string> = {
     'Void Thrashing': 'voidthrashing.jpg',
 };
 
+function prestigeLabel({ level, complicated }: Prestige) {
+    return complicated ? `P${level}, it's complicated` : `P${level}`;
+}
+
+function prestigeBadgeText({ level, complicated }: Prestige, showPrefix = false) {
+    const asterisk = complicated ? '*' : '';
+    if (!level) return asterisk;
+    return `${asterisk}${showPrefix ? 'P' : ''}${level}`;
+}
+
 function PrestigeBadge({ value, showPrefix = false }: { value: Prestige; showPrefix?: boolean }) {
-    return value ? <span class="prestige-badge" aria-hidden="true">{showPrefix ? `P${value}` : value}</span> : null;
+    const text = prestigeBadgeText(value, showPrefix);
+    return text ? <span class="prestige-badge" aria-hidden="true">{text}</span> : null;
 }
 
 function portraitPreview(id: Commander, prestige: Prestige, size: number) {
@@ -63,10 +76,11 @@ function portraitPreview(id: Commander, prestige: Prestige, size: number) {
     image.src = portrait(id);
     image.alt = '';
     preview.append(image);
-    if (prestige) {
+    const text = prestigeBadgeText(prestige);
+    if (text) {
         const badge = document.createElement('span');
         badge.className = 'prestige-badge';
-        badge.textContent = String(prestige);
+        badge.textContent = text;
         preview.append(badge);
     }
     return preview;
@@ -74,7 +88,7 @@ function portraitPreview(id: Commander, prestige: Prestige, size: number) {
 
 function useCommanderDrag(id: Commander, location: string, canDrag: () => boolean) {
     const manager = useContext(DragContext)!;
-    const prestige = useContext(PrestigeContext)[id] ?? 0;
+    const prestige = useContext(PrestigeContext)[id] ?? DEFAULT_PRESTIGE;
     const ref = useRef<HTMLButtonElement>(null);
     useEffect(() => {
         const draggable = new Draggable({
@@ -219,12 +233,12 @@ function CommanderPortrait({ id, location, selected, placed, arriving, onSelect,
     onReturn: (id: Commander) => void; canDrag: () => boolean;
 }) {
     const ref = useCommanderDrag(id, location, canDrag);
-    const prestige = useContext(PrestigeContext)[id] ?? 0;
+    const prestige = useContext(PrestigeContext)[id] ?? DEFAULT_PRESTIGE;
     return <button type="button" ref={ref} data-commander={id}
         class={`commander-portrait ${selected ? 'is-current' : ''} ${placed ? 'is-placed' : ''} ${arriving ? 'is-arriving' : ''}`}
         data-tier-portrait={location === 'tier' ? id : undefined}
         data-pool-portrait={location === 'pool' ? id : undefined}
-        aria-label={`Select ${commanderName(id)}, P${prestige}${placed ? ', ranked' : ''}`}
+        aria-label={`Select ${commanderName(id)}, ${prestigeLabel(prestige)}${placed ? ', ranked' : ''}`}
         aria-pressed={selected ?? false}
         onClick={() => onSelect(id)}
         onKeyDown={event => {
@@ -262,12 +276,12 @@ function TierRow({ tier, commanders, current, pending, onMove, onPlace, onSelect
 
 function CurrentCommander({ id, canDrag, onReturn }: { id: Commander; canDrag: () => boolean; onReturn: (id: Commander) => void }) {
     const ref = useCommanderDrag(id, 'current', canDrag);
-    const prestige = useContext(PrestigeContext)[id] ?? 0;
+    const prestige = useContext(PrestigeContext)[id] ?? DEFAULT_PRESTIGE;
     useLayoutEffect(() => {
         if (!reducedMotion()) ref.current?.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 180 });
     }, [id]);
     return <button ref={ref} type="button" class="commander-banner" data-commander={id}
-        aria-label={`Drag ${commanderName(id)}, P${prestige}, to a tier, or choose a tier letter`}
+        aria-label={`Drag ${commanderName(id)}, ${prestigeLabel(prestige)}, to a tier, or choose a tier letter`}
         onKeyDown={event => {
             if (event.key === 'Delete' || event.key === 'Backspace') {
                 event.preventDefault();
@@ -314,7 +328,13 @@ function MutationBox({ data, mutation, onSelect }: {
 }
 
 interface MenuPosition { x: number; y: number; trigger: HTMLElement; commander?: Commander }
-interface MenuItem { label: string; disabled?: boolean; checked?: boolean; select: () => void }
+interface MenuItem {
+    label: string;
+    role?: 'menuitemradio' | 'menuitemcheckbox';
+    disabled?: boolean;
+    checked?: boolean;
+    select: () => void;
+}
 function ContextMenu({ position, label, items, onClose }: {
     position: MenuPosition; label: string; items: MenuItem[]; onClose: () => void;
 }) {
@@ -363,7 +383,7 @@ function ContextMenu({ position, label, items, onClose }: {
             }
         }}>
         {items.map(item => <button key={item.label} type="button"
-            role={item.checked === undefined ? 'menuitem' : 'menuitemradio'} aria-label={item.label} aria-checked={item.checked}
+            role={item.role ?? 'menuitem'} aria-label={item.label} aria-checked={item.checked}
             disabled={item.disabled} onClick={() => { item.select(); dismiss(); }}>{item.label}</button>)}
     </div>;
 }
@@ -415,7 +435,7 @@ function TierMaker({ data }: { data: PageData }) {
         busy.current = true;
         const from = origin.getBoundingClientRect();
         setRanking({ ...next, current: id });
-        setPending({ id, tier, duration: 320, prestige: prestiges[id] ?? 0, from, nextCurrent: next.current });
+        setPending({ id, tier, duration: 320, prestige: prestiges[id] ?? DEFAULT_PRESTIGE, from, nextCurrent: next.current });
         setAnnouncement(`${commanderName(id)} placed in ${tier} tier.`);
     }, [move, prestiges]);
 
@@ -464,15 +484,28 @@ function TierMaker({ data }: { data: PageData }) {
         const rect = trigger.getBoundingClientRect();
         setMenu({ x: x ?? rect.left, y: y ?? rect.top, trigger, commander: isCommander(commander) ? commander : undefined });
     };
+    function prestigeMenu(id: Commander) {
+        const current = prestiges[id] ?? DEFAULT_PRESTIGE;
+        function update(prestige: Prestige) {
+            setPrestiges(previous => ({ ...previous, [id]: prestige }));
+            setAnnouncement(`${commanderName(id)} set to ${prestigeLabel(prestige)}.`);
+        }
+        const items: MenuItem[] = PRESTIGE_LEVELS.map(level => ({
+            label: `P${level}: ${data.prestigeNames[id][level]}`,
+            role: 'menuitemradio',
+            checked: current.level === level,
+            select: () => update({ ...current, level }),
+        }));
+        items.push({
+            label: "*: it's complicated",
+            role: 'menuitemcheckbox',
+            checked: current.complicated,
+            select: () => update({ ...current, complicated: !current.complicated }),
+        });
+        return items;
+    }
     const menuCommander = menu?.commander;
-    const menuItems: MenuItem[] = menuCommander ? ([0, 1, 2, 3] as const).map(prestige => ({
-        label: `P${prestige}: ${data.prestigeNames[menuCommander][prestige]}`,
-        checked: (prestiges[menuCommander] ?? 0) === prestige,
-        select: () => {
-            setPrestiges(previous => ({ ...previous, [menuCommander]: prestige }));
-            setAnnouncement(`${commanderName(menuCommander)} set to P${prestige}.`);
-        },
-    })) : (['SS', 'SSS'] as const).map(tier => ({
+    const menuItems: MenuItem[] = menuCommander ? prestigeMenu(menuCommander) : (['SS', 'SSS'] as const).map(tier => ({
         label: `Add ${tier}`,
         disabled: visibleTiers.includes(tier),
         select: () => {

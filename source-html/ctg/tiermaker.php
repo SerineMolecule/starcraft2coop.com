@@ -321,6 +321,7 @@
             outline:none;
         }
         .tier-menu button:disabled{ opacity:0.4; cursor:default; }
+        .tier-menu button[role="menuitemcheckbox"]{ border-top:1px solid #4c606e; }
         .tier-menu button[aria-checked="true"]{ color:#f5eea6; }
         .tier-menu button[aria-checked="true"]::after{ content:"✓"; float:right; margin-left:12px; }
         .ranking-complete{
