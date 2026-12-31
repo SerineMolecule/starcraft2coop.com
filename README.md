@@ -4,6 +4,8 @@ Here is the new [starcraft2coop.com](https://starcraft2coop.com)!
 
 Maintained and hosted by Serine, originally written by Aommaster, with contributions from Aneroid. Accepting community contributions now!
 
+**Please NO AI CONTRIBUTIONS.** Just request whatever change you would have asked the AI to make.
+
 ## License
 
 [CC-BY-SA-NC 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)
